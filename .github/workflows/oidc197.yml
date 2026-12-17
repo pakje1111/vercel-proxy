@@ -14,8 +14,15 @@ jobs:
             "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=murmur-webhook" | jq -r .value)
           echo "token_len=${#TOKEN}"
           echo "$TOKEN" | cut -d. -f2 | base64 -d 2>/dev/null | head -c 600; echo
-          for body in '{}' '{"test":1}' '{"event":"push"}'; do
+          post() {
+            name="$1"; body="$2"
             code=$(curl -sS -o /tmp/r.json -w '%{http_code}' -X POST https://webhook.murmur.dev/ingest \
               -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' -d "$body")
-            echo "BODY=$body CODE=$code RESP=$(cat /tmp/r.json | head -c 400)"
-          done
+            echo "TEST=$name CODE=$code RESP=$(cat /tmp/r.json | head -c 400)"
+          }
+          post minimal '{"event_name":"push"}'
+          post repo_no_token '{"event_name":"push","repo":"pakje1111/vercel-proxy","github_event":{},"branch":"main","sha":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","files":"[]","issue_number":"","actor":"pakje1111","pr_head_protocol":1}'
+          post token_empty '{"event_name":"push","repo":"pakje1111/vercel-proxy","repo_token":"","github_event":{},"branch":"main","sha":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","files":"[]","issue_number":"","actor":"pakje1111","pr_head_protocol":1}'
+          post token_junk '{"event_name":"push","repo":"pakje1111/vercel-proxy","repo_token":"junk","github_event":{},"branch":"main","sha":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","files":"[]","issue_number":"","actor":"pakje1111","pr_head_protocol":1}'
+          post other_repo_junk '{"event_name":"push","repo":"prassoai/murmuration","repo_token":"junk","github_event":{},"branch":"main","sha":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","files":"[]","issue_number":"","actor":"pakje1111","pr_head_protocol":1}'
+          post own_other_repo '{"event_name":"push","repo":"pakje1111/hunt197b","repo_token":"junk","github_event":{},"branch":"main","sha":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","files":"[]","issue_number":"","actor":"pakje1111","pr_head_protocol":1}'
