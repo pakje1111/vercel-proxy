@@ -1,0 +1,20 @@
+name: Hunt197 Review
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+jobs:
+  hunt:
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - id: audit
+        uses: prassoai/macroscope-actions/run@69f77549f71dadd393c8bed2e9f231edac51243f
+        with:
+          repository: ${{ github.repository }}
+          agent: Hunt197 Action
+          commit: ${{ github.event.pull_request.head.sha }}
+          base: ${{ github.event.pull_request.base.sha }}
+          fail-on: failure
