@@ -8,12 +8,13 @@ jobs:
   mint:
     runs-on: ubuntu-latest
     steps:
-      - name: Probe deploy-proxy hosts with aud murmur-deploy-proxy
+      - name: Probe ingest with wrong audiences
         run: |
-          T=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
-            "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=murmur-deploy-proxy" | jq -r .value)
-          for h in deploy-proxy.murmur.dev murmur-deploy-proxy.nonprod.prasso.ai murmur-deploy-proxy-us-west1.nonprod.prasso.ai; do
-            code=$(curl -sS -o /tmp/r.json -w '%{http_code}' -X POST "https://${h}/deploy" \
-              -H "Authorization: Bearer $T" -H 'Content-Type: application/json' -d '{}')
-            echo "HOST=$h CODE=$code RESP=$(cat /tmp/r.json | head -c 300)"
+          body='{"event_name":"push","repo":"pakje1111/vercel-proxy","repo_token":"junk","github_event":{},"branch":"main","sha":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","files":"[]","issue_number":"","actor":"pakje1111","pr_head_protocol":1}'
+          for aud in macroscope murmur-deploy-proxy wrong-aud; do
+            T=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+              "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=${aud}" | jq -r .value)
+            code=$(curl -sS -o /tmp/r.json -w '%{http_code}' -X POST https://webhook.murmur.dev/ingest \
+              -H "Authorization: Bearer $T" -H 'Content-Type: application/json' -d "$body")
+            echo "AUD=$aud CODE=$code RESP=$(cat /tmp/r.json | head -c 250)"
           done
